@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SiGuru 2.0 - Sistem Informasi Manajemen Kelas & Rapor</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --sidebar-w: 240px;
+  }
+  body.dark {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #60a5fa;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); display: flex; min-height: 100vh; transition: 0.2s; }
+  
+  /* Sidebar */
+  .sidebar { width: var(--sidebar-w); background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: fixed; height: 100vh; z-index: 50; transition: 0.3s; }
+  .brand { padding: 20px; font-size: 1.25rem; font-weight: 800; color: var(--primary); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .nav { flex: 1; overflow-y: auto; padding: 12px; }
+  .nav-btn { width: 100%; text-align: left; padding: 10px 14px; border: none; background: transparent; color: var(--text); border-radius: 8px; cursor: pointer; font-size: 0.92rem; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; font-weight: 500; }
+  .nav-btn:hover { background: var(--bg); }
+  .nav-btn.active { background: var(--primary); color: #fff; }
+  
+  /* Main */
+  .main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; width: calc(100% - var(--sidebar-w)); }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 40; }
+  .topbar-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .content { padding: 24px; max-width: 1400px; width: 100%; margin: 0 auto; }
+  
+  /* UI Components */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .kpi-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; }
+  .kpi-val { font-size: 1.75rem; font-weight: 800; color: var(--primary); }
+  
+  input, select, textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.9rem; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: var(--text-muted); }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; }
+  
+  .btn { padding: 8px 14px; border-radius: 8px; border: none; font-size: 0.88rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { background: var(--bg); }
+  .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+  
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: var(--bg); font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+  tr:hover td { background: rgba(37, 99, 235, 0.04); }
+  
+  .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+  .badge-a { background: #dcfce7; color: #166534; }
+  .badge-b { background: #dbeafe; color: #1e40af; }
+  .badge-c { background: #fef3c7; color: #92400e; }
+  .badge-d { background: #fee2e2; color: #991b1b; }
+  
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  
+  /* Modal */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--surface); border-radius: 12px; max-width: 500px; width: 100%; padding: 24px; border: 1px solid var(--border); max-height: 90vh; overflow-y: auto; }
+  
+  .mobile-toggle { display: none; }
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; width: 100%; }
+    .mobile-toggle { display: inline-flex; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <span>📘 SiGuru 2.0</span>
+    <button class="btn btn-outline btn-sm mobile-toggle" onclick="toggleSidebar()">✕</button>
+  </div>
+  <nav class="nav" id="navMenu">
+    <button class="nav-btn active" data-tab="dashboard">📊 Dashboard</button>
+    <button class="nav-btn" data-tab="students">👨‍🎓 Data Siswa</button>
+    <button class="nav-btn" data-tab="attendance">📅 Absensi & Rekap</button>
+    <button class="nav-btn" data-tab="journals">📓 Jurnal Mengajar</button>
+    <button class="nav-btn" data-tab="formatif">📝 Nilai Formatif (TP)</button>
+    <button class="nav-btn" data-tab="sumatif">🎯 Nilai Sumatif</button>
+    <button class="nav-btn" data-tab="sikap">🌟 Penilaian Sikap</button>
+    <button class="nav-btn" data-tab="rapor">🏆 Rapor & Ranking</button>
+    <button class="nav-btn" data-tab="settings">⚙️ Identitas, TP & Bobot</button>
+  </nav>
+</aside>
+
+<!-- Main Content -->
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-controls">
+      <button class="btn btn-outline btn-sm mobile-toggle" onclick="toggleSidebar()">☰ Menu</button>
+      <select id="classSelector" onchange="changeClass(this.value)" style="font-weight:700;"></select>
+      <span id="schoolBadge" style="font-size:0.85rem; color:var(--text-muted);"></span>
+    </div>
+    <div class="topbar-controls">
+      <button class="btn btn-outline btn-sm" onclick="toggleDarkMode()">🌓 Tema</button>
+      <button class="btn btn-success btn-sm" onclick="exportJSON()">⬇️ Backup JSON</button>
+      <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+        ⬆️ Restore JSON <input type="file" accept=".json" onchange="importJSON(event)" hidden>
+      </label>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-pane active">
+      <div class="grid-4" id="kpiContainer"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Distribusi Nilai Akhir Rapor</div>
+          <canvas id="gradeChart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Rekap Kehadiran Kelas</div>
+          <canvas id="attendanceChart" height="220"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- STUDENTS -->
+    <section id="tab-students" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Daftar Siswa</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="searchStudent" placeholder="Cari nama / NIS..." oninput="renderStudents()">
+            <button class="btn btn-primary btn-sm" onclick="openStudentModal()">+ Tambah Siswa</button>
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+              📥 Import XLSX <input type="file" accept=".xlsx,.xls" onchange="importStudentsXLSX(event)" hidden>
+            </label>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>No</th><th>NIS</th><th>Nama Lengkap</th><th>L/P</th><th>Aksi</th></tr>
+            </thead>
+            <tbody id="studentsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ATTENDANCE -->
+    <section id="tab-attendance" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Input Absensi Harian</span>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="date" id="attDate" onchange="renderAttendance()">
+            <button class="btn btn-success btn-sm" onclick="markAllPresent()">Hadir Semua</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>NIS</th><th>Nama Siswa</th><th>Status Kehadiran</th></tr></thead>
+            <tbody id="attDailyBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>Laporan Rekap Absensi Bulanan</span>
+          <input type="month" id="attMonth" onchange="renderAttendanceSummary()">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>NIS</th><th>Nama Siswa</th><th>Hadir (H)</th><th>Sakit (S)</th><th>Izin (I)</th><th>Alpa (A)</th><th>% Hadir</th></tr></thead>
+            <tbody id="attSummaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- JOURNALS -->
+    <section id="tab-journals" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Jurnal Mengajar</span>
+          <button class="btn btn-primary btn-sm" onclick="openJournalModal()">+ Tambah Jurnal</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tanggal</th><th>Jam</th><th>Kode TP</th><th>Materi Pembelajaran</th><th>Refleksi</th><th>Aksi</th></tr></thead>
+            <tbody id="journalsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FORMATIF -->
+    <section id="tab-formatif" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Penilaian Formatif Tujuan Pembelajaran (Skala 1 - 4)</span>
+          <span style="font-size:0.82rem; color:var(--text-muted);">1: Belum Berkembang | 2: Mulai Berkembang | 3: Berkembang Sesuai Harapan | 4: Sangat Berkembang</span>
+        </div>
+        <div class="table-wrap">
+          <table id="formatifTable"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUMATIF -->
+    <section id="tab-sumatif" class="tab-pane">
+      <div class="card">
+        <div class="card-title"><span>Penilaian Sumatif (SLM 1, SLM 2, SAS)</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>NIS</th><th>Nama Siswa</th><th>SLM 1</th><th>SLM 2</th><th>Rata SLM</th><th>SAS</th></tr></thead>
+            <tbody id="sumatifBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIKAP -->
+    <section id="tab-sikap" class="tab-pane">
+      <div class="card">
+        <div class="card-title"><span>Penilaian Dimensi Sikap & Generator Deskripsi Otomatis</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Nama Siswa</th><th>Gotong Royong</th><th>Mandiri</th><th>Bernalar Kritis</th><th>Kreatif/Aktif</th><th>Catatan Tambahan</th><th>Deskripsi Otomatis Rapor</th></tr>
+            </thead>
+            <tbody id="sikapBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- RAPOR -->
+    <section id="tab-rapor" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Leger Nilai Akhir, Predikat & Ranking Kelas</span>
+          <button class="btn btn-success btn-sm" onclick="exportRaporXLSX()">📊 Export Rapor XLSX</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Rank</th><th>NIS</th><th>Nama Siswa</th><th>Formatif</th><th>Rata SLM</th><th>SAS</th><th>Nilai Akhir</th><th>Predikat</th><th>Status KKTP</th><th>Deskripsi Sikap</th></tr>
+            </thead>
+            <tbody id="raporBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Identitas Sekolah & Guru</div>
+          <div class="form-group"><label>Nama Sekolah</label><input id="set-sekolah"></div>
+          <div class="form-group"><label>Alamat Sekolah</label><input id="set-alamat"></div>
+          <div class="form-group"><label>Mata Pelajaran</label><input id="set-mapel"></div>
+          <div class="form-group"><label>Nama Guru</label><input id="set-guru"></div>
+          <div class="form-group"><label>NIP Guru</label><input id="set-nip"></div>
+          <div class="form-group"><label>Kepala Sekolah</label><input id="set-kepsek"></div>
+          <div class="grid-2">
+            <div class="form-group"><label>Tahun Ajaran</label><input id="set-ta"></div>
+            <div class="form-group"><label>Semester</label><select id="set-sem"><option>Ganjil</option><option>Genap</option></select></div>
+          </div>
+          <div class="form-group"><label>KKTP (Kriteria Ketercapaian)</label><input type="number" id="set-kktp" min="0" max="100"></div>
+          <button class="btn btn-primary" onclick="saveIdentity()">Simpan Identitas</button>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-title">Validasi Bobot Penilaian (Total Harus 100%)</div>
+            <div class="grid-4" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="form-group"><label>Formatif (%)</label><input type="number" id="w-formatif"></div>
+              <div class="form-group"><label>SLM (%)</label><input type="number" id="w-slm"></div>
+              <div class="form-group"><label>SAS (%)</label><input type="number" id="w-sas"></div>
+            </div>
+            <button class="btn btn-primary" onclick="saveWeights()">Simpan Bobot</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Manajemen Kelas</span>
+              <button class="btn btn-primary btn-sm" onclick="addClassPrompt()">+ Kelas Baru</button>
+            </div>
+            <div id="classListSettings"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Tujuan Pembelajaran (TP)</span>
+              <button class="btn btn-primary btn-sm" onclick="openTPModal()">+ Tambah TP</button>
+            </div>
+            <div id="tpListSettings"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal Siswa -->
+<div class="modal-backdrop" id="studentModal">
+  <div class="modal">
+    <div class="card-title"><span id="studentModalTitle">Tambah Siswa</span><button class="btn btn-outline btn-sm" onclick="closeModal('studentModal')">✕</button></div>
+    <input type="hidden" id="editStdId">
+    <div class="form-group"><label>NIS</label><input id="stdNis" required></div>
+    <div class="form-group"><label>Nama Lengkap</label><input id="stdName" required></div>
+    <div class="form-group"><label>Jenis Kelamin</label><select id="stdGender"><option value="L">Laki-laki (L)</option><option value="P">Perempuan (P)</option></select></div>
+    <button class="btn btn-primary" onclick="saveStudent()">Simpan Siswa</button>
+  </div>
+</div>
+
+<!-- Modal Jurnal -->
+<div class="modal-backdrop" id="journalModal">
+  <div class="modal">
+    <div class="card-title"><span>Tambah Jurnal Mengajar</span><button class="btn btn-outline btn-sm" onclick="closeModal('journalModal')">✕</button></div>
+    <div class="form-group"><label>Tanggal</label><input type="date" id="jrnDate"></div>
+    <div class="form-group"><label>Jam Pelajaran</label><input id="jrnJam" placeholder="Contoh: Jam ke 1-3"></div>
+    <div class="form-group"><label>Tujuan Pembelajaran</label><select id="jrnTp"></select></div>
+    <div class="form-group"><label>Materi Pembelajaran</label><textarea id="jrnMateri" rows="3"></textarea></div>
+    <div class="form-group"><label>Refleksi</label><textarea id="jrnRefleksi" rows="2"></textarea></div>
+    <button class="btn btn-primary" onclick="saveJournal()">Simpan Jurnal</button>
+  </div>
+</div>
+
+<!-- Modal TP -->
+<div class="modal-backdrop" id="tpModal">
+  <div class="modal">
+    <div class="card-title"><span>Tambah Tujuan Pembelajaran</span><button class="btn btn-outline btn-sm" onclick="closeModal('tpModal')">✕</button></div>
+    <div class="form-group"><label>Kode TP</label><input id="tpCode" placeholder="Contoh: TP.4"></div>
+    <div class="form-group"><label>Lingkup Materi (LM)</label><input id="tpLm"></div>
+    <div class="form-group"><label>Deskripsi TP</label><textarea id="tpDesc" rows="3"></textarea></div>
+    <button class="btn btn-primary" onclick="saveTP()">Simpan TP</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_DATA = {
+  "identity": {
+    "sekolah": "SDN Ciburuy",
+    "alamat": "Jl. Raya Ciburuy No. 45, Kab. Sukabumi",
+    "mapel": "Ilmu Pengetahuan Alam dan Sosial (IPAS)",
+    "guru": "Deri Kurniawan, S.Pd., Gr.",
+    "nip": "199208152020121008",
+    "kepsek": "H. Ahmad Suryana, S.Pd., M.Pd.",
+    "ta": "2025/2026",
+    "sem": "Genap",
+    "kktp": 75
+  },
+  "weights": { "formatif": 40, "slm": 30, "sas": 30 },
+  "activeClassId": "cls-1",
+  "classes": [
+    { "id": "cls-1", "name": "Kelas V-A" },
+    { "id": "cls-2", "name": "Kelas V-B" },
+    { "id": "cls-3", "name": "Kelas VI-A" }
+  ],
+  "tps": [
+    { "id": "tp-1", "code": "TP.1", "lm": "Harmoni Ekosistem", "desc": "Menganalisis hubungan antarmakhluk hidup pada suatu ekosistem dalam bentuk jaring-jaring makanan." },
+    { "id": "tp-2", "code": "TP.2", "lm": "Magnet & Listrik", "desc": "Mendeskripsikan gejala kemagnetan dan pemanfaatan energi listrik dalam kehidupan sehari-hari." },
+    { "id": "tp-3", "code": "TP.3", "lm": "Bumi & Antariksa", "desc": "Menjelaskan struktur lapisan bumi serta dampak perubahan lingkungan terhadap kehidupan." }
+  ],
+  "students": {
+    "cls-1": [
+      { "id": "std-1", "nis": "25260101", "name": "Aditya Pratama", "gender": "L" },
+      { "id": "std-2", "nis": "25260102", "name": "Aisyah Putri Ramadhani", "gender": "P" },
+      { "id": "std-3", "nis": "25260103", "name": "Bagas Saputra", "gender": "L" },
+      { "id": "std-4", "nis": "25260104", "name": "Citra Dewi Lestari", "gender": "P" },
+      { "id": "std-5", "nis": "25260105", "name": "Dimas Arya Nugraha", "gender": "L" }
+    ],
+    "cls-2": [
+      { "id": "std-6", "nis": "25260201", "name": "Nabila Zahra", "gender": "P" },
+      { "id": "std-7", "nis": "25260202", "name": "Rizky Ramadhan", "gender": "L" }
+    ],
+    "cls-3": []
+  },
+  "attendance": {
+    "cls-1": { "2026-11-30": { "std-1": "H", "std-2": "H", "std-3": "H", "std-4": "S", "std-5": "H" } }
+  },
+  "journals": {
+    "cls-1": [
+      { "id": "jrn-1", "date": "2026-11-21", "jam": "Jam ke 1-3", "tpCode": "TP.1", "materi": "Pengamatan rantai makanan dan jaring-jaring makanan di lingkungan kebun sekolah.", "refleksi": "Murid sangat antusias menyusun bagan rantai makanan secara berkelompok." }
+    ]
+  },
+  "formatif": {
+    "cls-1": {
+      "std-1": { "tp-1": 2, "tp-2": 1, "tp-3": 2 },
+      "std-2": { "tp-1": 3, "tp-2": 4, "tp-3": 3 },
+      "std-3": { "tp-1": 2, "tp-2": 4, "tp-3": 3 },
+      "std-4": { "tp-1": 4, "tp-2": 3, "tp-3": 4 },
+      "std-5": { "tp-1": 2, "tp-2": 4, "tp-3": 3 }
+    }
+  },
+  "sikap": {
+    "cls-1": {
+      "std-1": { "gr": "BB", "mandiri": "BSH", "kritis": "MB", "aktif": "MB", "note": "Aktif memimpin diskusi kelompok" },
+      "std-2": { "gr": "MB", "mandiri": "SB", "kritis": "BSH", "aktif": "BSH", "note": "Tugas selalu selesai tepat waktu" },
+      "std-3": { "gr": "BSH", "mandiri": "MB", "kritis": "BSH", "aktif": "BSH", "note": "" },
+      "std-4": { "gr": "BSH", "mandiri": "BSH", "kritis": "MB", "aktif": "BSH", "note": "" }
+    },
+    "cls-2": {
+      "std-6": { "gr": "BSH", "mandiri": "BB", "kritis": "BSH", "aktif": "MB", "note": "" }
+    }
+  },
+  "sumatif": {
+    "cls-1": {
+      "std-1": { "slm1": 89, "slm2": 93, "sas": 92 },
+      "std-2": { "slm1": 92, "slm2": 89, "sas": 90 },
+      "std-3": { "slm1": 76, "slm2": 78, "sas": 75 },
+      "std-4": { "slm1": 84, "slm2": 86, "sas": 85 },
+      "std-5": { "slm1": 70, "slm2": 72, "sas": 74 }
+    },
+    "cls-2": {
+      "std-6": { "slm1": 100, "slm2": 99, "sas": 100 }
+    }
+  }
+};
+
+let appData = JSON.parse(localStorage.getItem('siguru_2_0_data')) || structuredClone(DEFAULT_DATA);
+let gradeChartInstance = null;
+let attChartInstance = null;
+
+function saveData() {
+  localStorage.setItem('siguru_2_0_data', JSON.stringify(appData));
+}
+
+function sanitize(str) {
+  const div = document.createElement('div');
+  div.textContent = str ?? '';
+  return div.innerHTML;
+}
+
+function getPredikat(n) {
+  if (n >= 90) return 'A';
+  if (n >= 80) return 'B';
+  if (n >= 70) return 'C';
+  return 'D';
+}
+
+function generateSikapDesc(s) {
+  if (!s) return 'Menunjukkan perkembangan sikap yang baik selama pembelajaran.';
+  const mapLabel = { 'SB': 'Sangat Berkembang dalam', 'BSH': 'Berkembang Sesuai Harapan dalam', 'MB': 'Mulai Berkembang dalam', 'BB': 'Memerlukan bimbingan dalam' };
+  const dims = [
+    { key: 'gr', name: 'gotong royong' },
+    { key: 'mandiri', name: 'kemandirian' },
+    { key: 'kritis', name: 'bernalar kritis' },
+    { key: 'aktif', name: 'kreativitas dan keaktifan' }
+  ];
+  const sb = dims.filter(d => s[d.key] === 'SB').map(d => d.name);
+  const bsh = dims.filter(d => s[d.key] === 'BSH').map(d => d.name);
+  const bb = dims.filter(d => s[d.key] === 'BB' || s[d.key] === 'MB').map(d => d.name);
+  let parts = [];
+  if (sb.length) parts.push(`Sangat menonjol dalam hal ${sb.join(', ')}.`);
+  if (bsh.length) parts.push(`Menunjukkan perkembangan sesuai harapan pada aspek ${bsh.join(', ')}.`);
+  if (bb.length) parts.push(`Perlu pendampingan lebih lanjut untuk meningkatkan ${bb.join(', ')}.`);
+  if (s.note) parts.push(`Catatan guru: ${s.note}.`);
+  return parts.join(' ');
+}
+
+function calculateStudentReport(clsId, std) {
+  const fObj = (appData.formatif[clsId] && appData.formatif[clsId][std.id]) || {};
+  const tpIds = appData.tps.map(t => t.id);
+  let fScore = 0;
+  if (tpIds.length > 0) {
+    const sumTp = tpIds.reduce((acc, id) => acc + (Number(fObj[id]) || 0), 0);
+    fScore = (sumTp / (tpIds.length * 4)) * 100;
+  }
+  const sObj = (appData.sumatif[clsId] && appData.sumatif[clsId][std.id]) || { slm1: 0, slm2: 0, sas: 0 };
+  const avgSlm = (Number(sObj.slm1 || 0) + Number(sObj.slm2 || 0)) / 2;
+  const sas = Number(sObj.sas || 0);
+  const w = appData.weights;
+  const finalScore = ((fScore * w.formatif) + (avgSlm * w.slm) + (sas * w.sas)) / 100;
+  return {
+    ...std,
+    formatif: Number(fScore.toFixed(1)),
+    avgSlm: Number(avgSlm.toFixed(1)),
+    sas,
+    finalScore: Number(finalScore.toFixed(1)),
+    predikat: getPredikat(finalScore),
+    tuntas: finalScore >= Number(appData.identity.kktp || 75)
+  };
+}
+
+// Navigation & Theme
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+    renderAll();
+  });
+});
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+function toggleDarkMode() {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('siguru_dark', document.body.classList.contains('dark') ? '1' : '0');
+}
+if (localStorage.getItem('siguru_dark') === '1') document.body.classList.add('dark');
+
+function changeClass(clsId) {
+  appData.activeClassId = clsId;
+  saveData();
+  renderAll();
+}
+
+// Render All
+function renderAll() {
+  const clsSel = document.getElementById('classSelector');
+  clsSel.innerHTML = appData.classes.map(c => `<option value="${c.id}" ${c.id === appData.activeClassId ? 'selected' : ''}>${sanitize(c.name)}</option>`).join('');
+  document.getElementById('schoolBadge').textContent = `${appData.identity.sekolah} • ${appData.identity.mapel} (${appData.identity.ta})`;
+  
+  renderDashboard();
+  renderStudents();
+  renderAttendance();
+  renderAttendanceSummary();
+  renderJournals();
+  renderFormatif();
+  renderSumatif();
+  renderSikap();
+  renderRapor();
+  renderSettings();
+}
+
+function renderDashboard() {
+  const clsId = appData.activeClassId;
+  const stds = appData.students[clsId] || [];
+  const reports = stds.map(s => calculateStudentReport(clsId, s));
+  const avgClass = reports.length ? (reports.reduce((a, b) => a + b.finalScore, 0) / reports.length).toFixed(1) : 0;
+  const tuntasCount = reports.filter(r => r.tuntas).length;
+  const tuntasPct = reports.length ? Math.round((tuntasCount / reports.length) * 100) : 0;
+  const jrnCount = (appData.journals[clsId] || []).length;
+
+  document.getElementById('kpiContainer').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Total Siswa Aktif</div><div class="kpi-val">${stds.length}</div></div>
+    <div class="kpi"><div class="kpi-label">Rata-Rata Nilai Rapor</div><div class="kpi-val">${avgClass}</div></div>
+    <div class="kpi"><div class="kpi-label">Ketuntasan KKTP (${appData.identity.kktp})</div><div class="kpi-val">${tuntasPct}%</div></div>
+    <div class="kpi"><div class="kpi-label">Total Jurnal Mengajar</div><div class="kpi-val">${jrnCount}</div></div>
+  `;
+
+  // Charts
+  const predCounts = { A: 0, B: 0, C: 0, D: 0 };
+  reports.forEach(r => predCounts[r.predikat]++);
+  if (gradeChartInstance) gradeChartInstance.destroy();
+  gradeChartInstance = new Chart(document.getElementById('gradeChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Predikat A (≥90)', 'Predikat B (80-89)', 'Predikat C (70-79)', 'Predikat D (<70)'],
+      datasets: [{ label: 'Jumlah Siswa', data: [predCounts.A, predCounts.B, predCounts.C, predCounts.D], backgroundColor: ['#16a34a', '#2563eb', '#d97706', '#dc2626'] }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  const attCounts = { H: 0, S: 0, I: 0, A: 0 };
+  const clsAtt = appData.attendance[clsId] || {};
+  Object.values(clsAtt).forEach(dayObj => {
+    Object.values(dayObj).forEach(st => { if (attCounts[st] !== undefined) attCounts[st]++; });
+  });
+  if (attChartInstance) attChartInstance.destroy();
+  attChartInstance = new Chart(document.getElementById('attendanceChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Hadir (H)', 'Sakit (S)', 'Izin (I)', 'Alpa (A)'],
+      datasets: [{ data: [attCounts.H, attCounts.S, attCounts.I, attCounts.A], backgroundColor: ['#16a34a', '#eab308', '#3b82f6', '#dc2626'] }]
+    },
+    options: { responsive: true }
+  });
+}
+
+// CRUD Students & Relational Cleanup
+function renderStudents() {
+  const clsId = appData.activeClassId;
+  const q = (document.getElementById('searchStudent').value || '').toLowerCase();
+  const list = (appData.students[clsId] || []).filter(s => s.name.toLowerCase().includes(q) || s.nis.toLowerCase().includes(q));
+  document.getElementById('studentsTableBody').innerHTML = list.map((s, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td>${sanitize(s.nis)}</td>
+      <td><strong>${sanitize(s.name)}</strong></td>
+      <td>${sanitize(s.gender)}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="openStudentModal('${s.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}')">Hapus</button>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Belum ada data siswa.</td></tr>';
+}
+
+function openStudentModal(id = '') {
+  const clsId = appData.activeClassId;
+  document.getElementById('editStdId').value = id;
+  if (id) {
+    const s = (appData.students[clsId] || []).find(x => x.id === id);
+    document.getElementById('studentModalTitle').textContent = 'Edit Data Siswa';
+    document.getElementById('stdNis').value = s.nis;
+    document.getElementById('stdName').value = s.name;
+    document.getElementById('stdGender').value = s.gender;
+  } else {
+    document.getElementById('studentModalTitle').textContent = 'Tambah Siswa Baru';
+    document.getElementById('stdNis').value = '';
+    document.getElementById('stdName').value = '';
+    document.getElementById('stdGender').value = 'L';
+  }
+  document.getElementById('studentModal').classList.add('open');
+}
+
+function saveStudent() {
+  const clsId = appData.activeClassId;
+  const id = document.getElementById('editStdId').value;
+  const nis = document.getElementById('stdNis').value.trim();
+  const name = document.getElementById('stdName').value.trim();
+  const gender = document.getElementById('stdGender').value;
+  if (!nis || !name) return alert('NIS dan Nama wajib diisi!');
+  if (!appData.students[clsId]) appData.students[clsId] = [];
+
+  if (id) {
+    const idx = appData.students[clsId].findIndex(x => x.id === id);
+    if (idx > -1) appData.students[clsId][idx] = { id, nis, name, gender };
+  } else {
+    appData.students[clsId].push({ id: 'std-' + Date.now(), nis, name, gender });
+  }
+  saveData();
+  closeModal('studentModal');
+  renderAll();
+}
+
+function deleteStudent(stdId) {
+  if (!confirm('Hapus siswa ini beserta seluruh data nilai, sikap, dan absensinya?')) return;
+  const clsId = appData.activeClassId;
+  appData.students[clsId] = (appData.students[clsId] || []).filter(s => s.id !== stdId);
+  // Relational cleanup
+  if (appData.formatif[clsId]) delete appData.formatif[clsId][stdId];
+  if (appData.sumatif[clsId]) delete appData.sumatif[clsId][stdId];
+  if (appData.sikap[clsId]) delete appData.sikap[clsId][stdId];
+  if (appData.attendance[clsId]) {
+    Object.keys(appData.attendance[clsId]).forEach(date => {
+      delete appData.attendance[clsId][date][stdId];
+    });
+  }
+  saveData();
+  renderAll();
+}
+
+// Attendance
+const todayStr = new Date().toISOString().slice(0, 10);
+document.getElementById('attDate').value = todayStr;
+document.getElementById('attMonth').value = todayStr.slice(0, 7);
+
+function renderAttendance() {
+  const clsId = appData.activeClassId;
+  const date = document.getElementById('attDate').value;
+  const stds = appData.students[clsId] || [];
+  const dayData = (appData.attendance[clsId] && appData.attendance[clsId][date]) || {};
+  document.getElementById('attDailyBody').innerHTML = stds.map(s => {
+    const cur = dayData[s.id] || '';
+    return `<tr>
+      <td>${sanitize(s.nis)}</td>
+      <td>${sanitize(s.name)}</td>
+      <td>
+        ${['H', 'S', 'I', 'A'].map(st => `
+          <label style="margin-right:12px; cursor:pointer;">
+            <input type="radio" name="att_${s.id}" value="${st}" ${cur === st ? 'checked' : ''} onchange="setAttendance('${s.id}', '${st}')"> ${st}
+          </label>
+        `).join('')}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function setAttendance(stdId, status) {
+  const clsId = appData.activeClassId;
+  const date = document.getElementById('attDate').value;
+  if (!appData.attendance[clsId]) appData.attendance[clsId] = {};
+  if (!appData.attendance[clsId][date]) appData.attendance[clsId][date] = {};
+  appData.attendance[clsId][date][stdId] = status;
+  saveData();
+  renderAttendanceSummary();
+  renderDashboard();
+}
+
+function markAllPresent() {
+  const clsId = appData.activeClassId;
+  const stds = appData.students[clsId] || [];
+  stds.forEach(s => setAttendance(s.id, 'H'));
+  renderAttendance();
+}
+
+function renderAttendanceSummary() {
+  const clsId = appData.activeClassId;
+  const month = document.getElementById('attMonth').value;
+  const stds = appData.students[clsId] || [];
+  const clsAtt = appData.attendance[clsId] || {};
+  document.getElementById('attSummaryBody').innerHTML = stds.map(s => {
+    let H = 0, S = 0, I = 0, A = 0;
+    Object.entries(clsAtt).forEach(([d, rec]) => {
+      if (d.startsWith(month) && rec[s.id]) {
+        if (rec[s.id] === 'H') H++;
+        if (rec[s.id] === 'S') S++;
+        if (rec[s.id] === 'I') I++;
+        if (rec[s.id] === 'A') A++;
+      }
+    });
+    const tot = H + S + I + A;
+    const pct = tot ? Math.round((H / tot) * 100) : 0;
+    return `<tr><td>${sanitize(s.nis)}</td><td>${sanitize(s.name)}</td><td>${H}</td><td>${S}</td><td>${I}</td><td>${A}</td><td><strong>${pct}%</strong></td></tr>`;
+  }).join('');
+}
+
+// Journals
+function renderJournals() {
+  const clsId = appData.activeClassId;
+  const list = appData.journals[clsId] || [];
+  document.getElementById('journalsBody').innerHTML = list.map(j => `
+    <tr>
+      <td>${sanitize(j.date)}</td>
+      <td>${sanitize(j.jam)}</td>
+      <td><span class="badge badge-b">${sanitize(j.tpCode)}</span></td>
+      <td>${sanitize(j.materi)}</td>
+      <td>${sanitize(j.refleksi)}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteJournal('${j.id}')">Hapus</button></td>
+    </tr>
+  `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">Belum ada jurnal.</td></tr>';
+}
+
+function openJournalModal() {
+  document.getElementById('jrnDate').value = todayStr;
+  document.getElementById('jrnTp').innerHTML = appData.tps.map(t => `<option value="${t.code}">${t.code} - ${sanitize(t.lm)}</option>`).join('');
+  document.getElementById('journalModal').classList.add('open');
+}
+
+function saveJournal() {
+  const clsId = appData.activeClassId;
+  if (!appData.journals[clsId]) appData.journals[clsId] = [];
+  appData.journals[clsId].push({
+    id: 'jrn-' + Date.now(),
+    date: document.getElementById('jrnDate').value,
+    jam: document.getElementById('jrnJam').value,
+    tpCode: document.getElementById('jrnTp').value,
+    materi: document.getElementById('jrnMateri').value,
+    refleksi: document.getElementById('jrnRefleksi').value
+  });
+  saveData();
+  closeModal('journalModal');
+  renderAll();
+}
+
+function deleteJournal(id) {
+  const clsId = appData.activeClassId;
+  appData.journals[clsId] = (appData.journals[clsId] || []).filter(j => j.id !== id);
+  saveData();
+  renderAll();
+}
+
+// Formatif
+function renderFormatif() {
+  const clsId = appData.activeClassId;
+  const stds = appData.students[clsId] || [];
+  const tps = appData.tps;
+  let html = `<thead><tr><th>Nama Siswa</th>${tps.map(t => `<th title="${sanitize(t.desc)}">${sanitize(t.code)}</th>`).join('')}<th>Skor (0-100)</th></tr></thead><tbody>`;
+  stds.forEach(s => {
+    const fObj = (appData.formatif[clsId] && appData.formatif[clsId][s.id]) || {};
+    const rep = calculateStudentReport(clsId, s);
+    html += `<tr><td>${sanitize(s.name)}</td>`;
+    tps.forEach(t => {
+      const val = fObj[t.id] || '';
+      html += `<td><select onchange="setFormatif('${s.id}', '${t.id}', this.value)">
+        <option value="">-</option>
+        ${[1,2,3,4].map(n => `<option value="${n}" ${Number(val)===n?'selected':''}>${n}</option>`).join('')}
+      </select></td>`;
+    });
+    html += `<td><strong>${rep.formatif}</strong></td></tr>`;
+  });
+  html += '</tbody>';
+  document.getElementById('formatifTable').innerHTML = html;
+}
+
+function setFormatif(stdId, tpId, val) {
+  const clsId = appData.activeClassId;
+  if (!appData.formatif[clsId]) appData.formatif[clsId] = {};
+  if (!appData.formatif[clsId][stdId]) appData.formatif[clsId][stdId] = {};
+  appData.formatif[clsId][stdId][tpId] = Number(val);
+  saveData();
+  renderFormatif();
+  renderRapor();
+  renderDashboard();
+}
+
+// Sumatif
+function renderSumatif() {
+  const clsId = appData.activeClassId;
+  const stds = appData.students[clsId] || [];
+  document.getElementById('sumatifBody').innerHTML = stds.map(s => {
+    const sumObj = (appData.sumatif[clsId] && appData.sumatif[clsId][s.id]) || { slm1: 0, slm2: 0, sas: 0 };
+    const rep = calculateStudentReport(clsId, s);
+    return `<tr>
+      <td>${sanitize(s.nis)}</td>
+      <td>${sanitize(s.name)}</td>
+      <td><input type="number" min="0" max="100" style="width:75px" value="${sumObj.slm1 || ''}" onchange="setSumatif('${s.id}','slm1',this.value)"></td>
+      <td><input type="number" min="0" max="100" style="width:75px" value="${sumObj.slm2 || ''}" onchange="setSumatif('${s.id}','slm2',this.value)"></td>
+      <td><strong>${rep.avgSlm}</strong></td>
+      <td><input type="number" min="0" max="100" style="width:75px" value="${sumObj.sas || ''}" onchange="setSumatif('${s.id}','sas',this.value)"></td>
+    </tr>`;
+  }).join('');
+}
+
+function setSumatif(stdId, field, val) {
+  const clsId = appData.activeClassId;
+  if (!appData.sumatif[clsId]) appData.sumatif[clsId] = {};
+  if (!appData.sumatif[clsId][stdId]) appData.sumatif[clsId][stdId] = { slm1: 0, slm2: 0, sas: 0 };
+  appData.sumatif[clsId][stdId][field] = Number(val);
+  saveData();
+  renderSumatif();
+  renderRapor();
+  renderDashboard();
+}
+
+// Sikap
+function renderSikap() {
+  const clsId = appData.activeClassId;
+  const stds = appData.students[clsId] || [];
+  const opts = ['SB', 'BSH', 'MB', 'BB'];
+  document.getElementById('sikapBody').innerHTML = stds.map(s => {
+    const sk = (appData.sikap[clsId] && appData.sikap[clsId][s.id]) || { gr: 'BSH', mandiri: 'BSH', kritis: 'BSH', aktif: 'BSH', note: '' };
+    const selHtml = (key) => `<select onchange="setSikap('${s.id}','${key}',this.value)">${opts.map(o => `<option value="${o}" ${sk[key]===o?'selected':''}>${o}</option>`).join('')}</select>`;
+    return `<tr>
+      <td><strong>${sanitize(s.name)}</strong></td>
+      <td>${selHtml('gr')}</td>
+      <td>${selHtml('mandiri')}</td>
+      <td>${selHtml('kritis')}</td>
+      <td>${selHtml('aktif')}</td>
+      <td><input type="text" value="${sanitize(sk.note)}" placeholder="Catatan..." onchange="setSikap('${s.id}','note',this.value)"></td>
+      <td style="font-size:0.82rem; max-width:300px;">${sanitize(generateSikapDesc(sk))}</td>
+    </tr>`;
+  }).join('');
+}
+
+function setSikap(stdId, key, val) {
+  const clsId = appData.activeClassId;
+  if (!appData.sikap[clsId]) appData.sikap[clsId] = {};
+  if (!appData.sikap[clsId][stdId]) appData.sikap[clsId][stdId] = { gr: 'BSH', mandiri: 'BSH', kritis: 'BSH', aktif: 'BSH', note: '' };
+  appData.sikap[clsId][stdId][key] = val;
+  saveData();
+  renderSikap();
+  renderRapor();
+}
+
+// Rapor & Ranking
+function renderRapor() {
+  const clsId = appData.activeClassId;
+  const stds = appData.students[clsId] || [];
+  const ranked = stds.map(s => calculateStudentReport(clsId, s)).sort((a, b) => b.finalScore - a.finalScore);
+  document.getElementById('raporBody').innerHTML = ranked.map((r, i) => {
+    const sk = (appData.sikap[clsId] && appData.sikap[clsId][r.id]) || null;
+    const badgeCls = 'badge-' + r.predikat.toLowerCase();
+    return `<tr>
+      <td><strong>#${i + 1}</strong></td>
+      <td>${sanitize(r.nis)}</td>
+      <td><strong>${sanitize(r.name)}</strong></td>
+      <td>${r.formatif}</td>
+      <td>${r.avgSlm}</td>
+      <td>${r.sas}</td>
+      <td><strong>${r.finalScore}</strong></td>
+      <td><span class="badge ${badgeCls}">${r.predikat}</span></td>
+      <td>${r.tuntas ? '<span style="color:var(--success);font-weight:700;">Tuntas</span>' : '<span style="color:var(--danger);font-weight:700;">Remedial</span>'}</td>
+      <td style="font-size:0.8rem; max-width:280px;">${sanitize(generateSikapDesc(sk))}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Settings
+function renderSettings() {
+  const id = appData.identity;
+  ['sekolah','alamat','mapel','guru','nip','kepsek','ta','sem','kktp'].forEach(k => {
+    const el = document.getElementById('set-' + k);
+    if (el) el.value = id[k] ?? '';
+  });
+  document.getElementById('w-formatif').value = appData.weights.formatif;
+  document.getElementById('w-slm').value = appData.weights.slm;
+  document.getElementById('w-sas').value = appData.weights.sas;
+
+  document.getElementById('classListSettings').innerHTML = appData.classes.map(c => `
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+      <span>${sanitize(c.name)}</span>
+      <button class="btn btn-danger btn-sm" onclick="deleteClass('${c.id}')">Hapus</button>
+    </div>
+  `).join('');
+
+  document.getElementById('tpListSettings').innerHTML = appData.tps.map(t => `
+    <div style="display:flex; justify-content:space-between; align-items:start; padding:8px 0; border-bottom:1px solid var(--border); gap:10px;">
+      <div><strong>${sanitize(t.code)} - ${sanitize(t.lm)}</strong><div style="font-size:0.82rem; color:var(--text-muted);">${sanitize(t.desc)}</div></div>
+      <button class="btn btn-danger btn-sm" onclick="deleteTP('${t.id}')">Hapus</button>
+    </div>
+  `).join('');
+}
+
+function saveIdentity() {
+  ['sekolah','alamat','mapel','guru','nip','kepsek','ta','sem'].forEach(k => {
+    appData.identity[k] = document.getElementById('set-' + k).value;
+  });
+  appData.identity.kktp = Number(document.getElementById('set-kktp').value) || 75;
+  saveData();
+  renderAll();
+  alert('Identitas berhasil disimpan!');
+}
+
+function saveWeights() {
+  const f = Number(document.getElementById('w-formatif').value);
+  const slm = Number(document.getElementById('w-slm').value);
+  const sas = Number(document.getElementById('w-sas').value);
+  if (f + slm + sas !== 100) return alert(`Total bobot saat ini ${f + slm + sas}%. Total bobot harus tepat 100%!`);
+  appData.weights = { formatif: f, slm, sas };
+  saveData();
+  renderAll();
+  alert('Bobot penilaian berhasil disimpan!');
+}
+
+function addClassPrompt() {
+  const name = prompt('Masukkan nama kelas baru (contoh: Kelas VI-B):');
+  if (!name) return;
+  const id = 'cls-' + Date.now();
+  appData.classes.push({ id, name: name.trim() });
+  appData.students[id] = [];
+  appData.activeClassId = id;
+  saveData();
+  renderAll();
+}
+
+function deleteClass(clsId) {
+  if (appData.classes.length <= 1) return alert('Minimal harus ada 1 kelas!');
+  if (!confirm('Hapus kelas ini beserta seluruh datanya?')) return;
+  appData.classes = appData.classes.filter(c => c.id !== clsId);
+  delete appData.students[clsId];
+  delete appData.attendance[clsId];
+  delete appData.journals[clsId];
+  delete appData.formatif[clsId];
+  delete appData.sumatif[clsId];
+  delete appData.sikap[clsId];
+  if (appData.activeClassId === clsId) appData.activeClassId = appData.classes[0].id;
+  saveData();
+  renderAll();
+}
+
+function openTPModal() { document.getElementById('tpModal').classList.add('open'); }
+function saveTP() {
+  const code = document.getElementById('tpCode').value.trim();
+  const lm = document.getElementById('tpLm').value.trim();
+  const desc = document.getElementById('tpDesc').value.trim();
+  if (!code || !lm) return alert('Kode TP dan Lingkup Materi wajib diisi!');
+  appData.tps.push({ id: 'tp-' + Date.now(), code, lm, desc });
+  saveData();
+  closeModal('tpModal');
+  renderAll();
+}
+
+function deleteTP(id) {
+  appData.tps = appData.tps.filter(t => t.id !== id);
+  saveData();
+  renderAll();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// JSON Backup & Restore
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SiGuru-2.0-Backup-${todayStr}.json`;
+  a.click();
+}
+
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (!parsed.identity || !parsed.classes || !parsed.students) throw new Error('Struktur JSON tidak sesuai skema SiGuru 2.0');
+      appData = parsed;
+      saveData();
+      renderAll();
+      alert('Data JSON berhasil dipulihkan!');
+    } catch (err) {
+      alert('File tidak valid: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// XLSX Export & Import
+function exportRaporXLSX() {
+  const clsId = appData.activeClassId;
+  const clsName = (appData.classes.find(c => c.id === clsId) || {}).name || 'Kelas';
+  const stds = appData.students[clsId] || [];
+  const ranked = stds.map(s => calculateStudentReport(clsId, s)).sort((a, b) => b.finalScore - a.finalScore);
+  const rows = ranked.map((r, i) => {
+    const sk = (appData.sikap[clsId] && appData.sikap[clsId][r.id]) || null;
+    return {
+      Ranking: i + 1,
+      NIS: r.nis,
+      'Nama Siswa': r.name,
+      'L/P': r.gender,
+      Formatif: r.formatif,
+      'Rata SLM': r.avgSlm,
+      SAS: r.sas,
+      'Nilai Akhir': r.finalScore,
+      Predikat: r.predikat,
+      Status: r.tuntas ? 'Tuntas' : 'Remedial',
+      'Deskripsi Sikap': generateSikapDesc(sk)
+    };
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Rapor');
+  XLSX.writeFile(wb, `Rapor_${clsName.replace(/\s+/g, '_')}.xlsx`);
+}
+
+function importStudentsXLSX(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const wb = XLSX.read(ev.target.result, { type: 'binary' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+    const clsId = appData.activeClassId;
+    if (!appData.students[clsId]) appData.students[clsId] = [];
+    let added = 0;
+    rows.forEach((r, idx) => {
+      const nis = String(r.NIS || r.nis || '').trim();
+      const name = String(r.Nama || r['Nama Siswa'] || r.name || '').trim();
+      const gender = String(r['L/P'] || r.gender || 'L').trim().toUpperCase().startsWith('P') ? 'P' : 'L';
+      if (nis && name) {
+        appData.students[clsId].push({ id: 'std-' + Date.now() + '-' + idx, nis, name, gender });
+        added++;
+      }
+    });
+    saveData();
+    renderAll();
+    alert(`Berhasil mengimpor ${added} siswa dari Excel!`);
+  };
+  reader.readAsBinaryString(file);
+  e.target.value = '';
+}
+
+renderAll();
+</script>
+</body>
+</html>
